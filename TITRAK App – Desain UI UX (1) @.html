@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1336">
+<meta name="mobile-web-app-capable" content="yes">
+<title>TITRAK App</title>
+<meta name="claude:search" content="Aplikasi web TITRAK untuk mengelola peminjaman barang yang dipasangi tracker Bluetooth. Admin mendaftarkan aset, menghubungkan tag BLE lewat Web Bluetooth, mencatat peminjam dan tenggat, lalu memverifikasi pengembalian dengan mendeteksi tag. Tampilan seperti aplikasi HP dengan menu bawah, kartu, dan riwayat transaksi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+/* VOICE: aplikasi kerja yang tenang dan jujur — status nyata, bukan data palsu
+   IDEA: buku peminjaman inventaris yang "hidup", dibantu tag Bluetooth
+   PICTURE: layar aplikasi itu sendiri (dashboard, kartu pinjaman, verifikasi)
+   COLOUR+TYPE: navy TITRAK, tosca untuk "aman/cocok", ungu sekunder, kuning untuk peringatan; Plus Jakarta Sans
+   LAYOUT: satu kolom ala aplikasi HP, menu bawah tetap, lembar (sheet) dari bawah untuk aksi */
+:root{color-scheme:light;--bg:#F5F6FB;--ink:#0E1336;--mute:#555B80;--line:#E1E4F2;--card:#FFFFFF;--teal:#13B5A6;--tealT:#0B6B62;--tealBg:#DCF5F2;--pur:#4B3BB8;--purBg:#ECE8FC;--amb:#7A5A00;--ambBg:#FFF1BF;--red:#B4233A;--redBg:#FDE7EA}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{max-width:520px;margin:0 auto;min-height:100vh;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;background:var(--bg)}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.5px}.logo b{color:var(--teal)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#9AA0C8;flex:none}.dot.on{background:var(--teal);box-shadow:0 0 0 3px var(--tealBg)}
+h1{font-size:24px;line-height:1.15;margin:6px 0 2px;font-weight:800}
+h2{font-size:16px;margin:20px 0 8px;font-weight:800;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 small{font-size:12.5px;color:var(--mute);font-weight:600}
+.sub{color:var(--mute);margin:0 0 12px;font-size:14px}
+.card{background:var(--card);border-radius:18px;box-shadow:0 2px 12px rgba(14,19,54,.06);padding:14px}
+.stack{display:grid;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 2px 10px rgba(14,19,54,.05)}
+.stat b{display:block;font-size:24px;line-height:1.1}.stat span{font-size:12px;color:var(--mute);line-height:1.25;display:block}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1}
+.ic{width:42px;height:42px;border-radius:12px;background:#EEF0FB;display:grid;place-items:center;flex:none}
+.t{font-weight:700}.m{font-size:12.5px;color:var(--mute)}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.p-ok{background:var(--tealBg);color:var(--tealT)}.p-warn{background:var(--ambBg);color:var(--amb)}.p-bad{background:var(--redBg);color:var(--red)}.p-pur{background:var(--purBg);color:var(--pur)}.p-mute{background:#EEF0FB;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;border:1.5px solid var(--ink);background:var(--card);font-weight:700;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--ink);color:#fff}.btn.teal{background:var(--teal);border-color:var(--teal);color:var(--ink)}
+.btn.sm{min-height:40px;font-size:13px;padding:0 12px;border-radius:12px}
+.btn.ghost{border-color:var(--line)}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.btns .btn{flex:1 1 140px}
+.full{width:100%}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+input,select,textarea{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:10px 12px;font-size:16px}
+textarea{min-height:70px;resize:vertical}
+.check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.check input{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--ink);flex:none}
+.banner{border-radius:14px;padding:10px 14px;font-size:13.5px;line-height:1.45;margin:8px 0}
+.empty{text-align:center;color:var(--mute);padding:24px 12px;font-size:14px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs div{max-width:520px;margin:0 auto;display:flex}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:62px;justify-content:center;border:0;background:none;font-size:11px;font-weight:600;color:var(--mute);cursor:pointer;position:relative}
+.tabs button[aria-current=page]{color:var(--ink)}
+.tabs button[aria-current=page] svg{fill:var(--tealBg)}
+.badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 5px}
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(14,19,54,.45);display:flex;align-items:flex-end;justify-content:center}
+.scrim[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:8px 16px calc(24px + env(safe-area-inset-bottom));animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.grab{width:44px;height:5px;border-radius:3px;background:#C9CCE0;margin:6px auto 4px}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-8px;background:var(--bg);padding:8px 0;z-index:1}
+.shead h3{margin:0;font-size:18px}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:#fff;cursor:pointer;font-size:22px;line-height:1}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:var(--ink);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;max-width:min(92vw,480px);box-shadow:0 8px 24px rgba(14,19,54,.3)}
+.toast[hidden]{display:none}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+.log li{padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;list-style:none}
+.log{margin:0;padding:0}
+.step{display:flex;gap:10px;align-items:flex-start}
+.num{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;flex:none}
+details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo" aria-label="TITRAK">TITR<b>A</b>K</div>
+    <button class="chip" id="bleChip" data-act="openBle" type="button"><span class="dot" id="bleDot"></span><span id="bleTxt">Tag belum terhubung</span></button>
+  </header>
+  <div id="simBar"></div>
+  <main id="view" aria-live="polite"></main>
+</div>
+
+<nav class="tabs" aria-label="Menu utama"><div id="tabs"></div></nav>
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+/* ================= Data ================= */
+const KEY='titrak.v1';
+const blank=()=>({assets:[],loans:[],log:[],sim:0,seq:1,lseq:1});
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.assets))return Object.assign(blank(),s)}catch(e){}return blank()}
+let saveWarned=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Penyimpanan lokal tidak tersedia: data hilang jika halaman ditutup.')}}}
+const now=()=>Date.now()+S.sim*3600e3;
+function addLog(type,text){S.log.unshift({t:now(),sim:S.sim!==0,type,text});if(S.log.length>500)S.log.length=500;save()}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=ms=>new Date(ms).toLocaleString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const fmtFull=ms=>new Date(ms).toLocaleString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const asset=id=>S.assets.find(a=>a.id===id);
+const loan=id=>S.loans.find(l=>l.id===id);
+const openLoans=()=>S.loans.filter(l=>l.status!=='returned');
+const loanOf=aid=>S.loans.find(l=>l.assetId===aid&&l.status!=='returned');
+function dueInfo(l){
+  const d=l.due-now(),h=Math.abs(d)/3600e3;
+  const txt=h>=24?Math.floor(h/24)+' hari':h>=1?Math.floor(h)+' jam':Math.max(1,Math.round(h*60))+' menit';
+  if(d<0)return{cls:'p-bad',txt:'Terlambat '+txt,late:true};
+  if(d<24*3600e3)return{cls:'p-warn',txt:'Jatuh tempo '+txt+' lagi',soon:true};
+  return{cls:'p-mute',txt:'Sisa '+txt};
+}
+const tail=id=>id?'…'+String(id).slice(-6):'-';
+function toLocalInput(ms){const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+
+/* ================= Bluetooth (Web Bluetooth API) ================= */
+const SUP=!!(navigator.bluetooth&&navigator.bluetooth.requestDevice);
+const BLE={dev:null,server:null,services:[],battery:null,btn:false,lastPress:0,diag:[]};
+const connected=()=>!!(BLE.dev&&BLE.dev.gatt&&BLE.dev.gatt.connected);
+function diag(msg){BLE.diag.unshift(new Date().toLocaleTimeString('id-ID')+'  '+msg);if(BLE.diag.length>40)BLE.diag.length=40}
+function bleErr(e){
+  const n=e&&e.name,m=(e&&e.message)||String(e);
+  diag('ERROR '+(n||'')+': '+m);
+  if(n==='NotFoundError'&&/cancel/i.test(m))return 'Pemilihan perangkat dibatalkan.';
+  if(n==='NotFoundError')return 'Perangkat atau layanan tidak ditemukan: '+m;
+  if(n==='SecurityError')return 'Bluetooth diblokir di halaman ini. Buka aplikasi lewat HTTPS (mis. GitHub Pages) di Chrome, bukan dari pratinjau.';
+  if(n==='NotAllowedError')return 'Izin Bluetooth ditolak: '+m;
+  if(n==='NetworkError')return 'Koneksi ke tag gagal. Dekatkan tag, pastikan tidak terhubung ke aplikasi lain, lalu coba lagi.';
+  if(n==='NotSupportedError')return 'Fitur ini tidak didukung tag/browser: '+m;
+  return m;
+}
+async function bleChoose(){
+  if(!SUP)throw Object.assign(new Error('Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome di Android atau laptop.'),{name:'Unsupported'});
+  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[0x1802,0x1803,0x180f,0xffe0]});
+  diag('Dipilih: '+(dev.name||'(tanpa nama)')+' id '+tail(dev.id));
+  await bleAttach(dev);return dev;
+}
+function onDisc(ev){if(ev.target!==BLE.dev)return;diag('Koneksi terputus: '+(BLE.dev.name||''));addLog('ble','Koneksi tag '+(BLE.dev.name||'')+' terputus');toast('Koneksi tag terputus');renderAll()}
+async function bleAttach(dev){
+  if(BLE.dev&&BLE.dev!==dev&&connected()){try{BLE.dev.gatt.disconnect()}catch(e){}}
+  if(BLE.dev!==dev){dev.addEventListener('gattserverdisconnected',onDisc)}
+  BLE.dev=dev;BLE.services=[];BLE.battery=null;BLE.btn=false;
+  toast('Menghubungkan ke '+(dev.name||'tag')+'…');
+  BLE.server=await dev.gatt.connect();
+  diag('GATT terhubung');
+  try{
+    const ss=await BLE.server.getPrimaryServices();
+    for(const s of ss){
+      let cs=[];try{cs=await s.getCharacteristics()}catch(e){}
+      BLE.services.push({uuid:s.uuid,chars:cs.map(c=>({uuid:c.uuid,props:['read','write','writeWithoutResponse','notify','indicate'].filter(k=>c.properties[k])}))});
+    }
+    diag('Layanan ditemukan: '+(BLE.services.map(s=>s.uuid.slice(4,8)).join(', ')||'tidak ada yang diizinkan'));
+  }catch(e){diag('Discovery gagal: '+e.message)}
+  try{
+    const c=await (await BLE.server.getPrimaryService(0xffe0)).getCharacteristic(0xffe1);
+    await c.startNotifications();
+    c.addEventListener('characteristicvaluechanged',()=>{BLE.lastPress=Date.now();diag('Tombol tag ditekan');toast('Tombol pada tag ditekan');renderAll()});
+    BLE.btn=true;diag('Notifikasi tombol (FFE1) aktif');
+  }catch(e){diag('Tombol FFE1 tidak tersedia: '+e.message)}
+  await bleBattery(true);
+  addLog('ble','Terhubung ke tag '+(dev.name||'(tanpa nama)')+' ('+tail(dev.id)+')');
+  renderAll();
+}
+async function bleReconnect(){if(!BLE.dev)return bleChoose();await bleAttach(BLE.dev)}
+function bleDisconnect(){if(connected()){BLE.dev.gatt.disconnect()}renderAll()}
+async function alertChar(svc){const s=await BLE.server.getPrimaryService(svc);return s.getCharacteristic(0x2a06)}
+async function writeByte(c,v){const b=new Uint8Array([v]);if(c.properties.writeWithoutResponse)await c.writeValueWithoutResponse(b);else await c.writeValueWithResponse(b)}
+async function bleRing(level){
+  if(!connected())throw new Error('Tag belum terhubung.');
+  const c=await alertChar(0x1802);await writeByte(c,level);
+  diag('Immediate Alert 2A06 ← 0x0'+level);
+}
+async function bleBattery(quiet){
+  try{const c=await (await BLE.server.getPrimaryService(0x180f)).getCharacteristic(0x2a19);const v=await c.readValue();BLE.battery=v.getUint8(0);diag('Baterai: '+BLE.battery+'%')}
+  catch(e){BLE.battery=null;if(!quiet)throw e;diag('Baterai tidak tersedia: '+e.message)}
+}
+async function bleLinkLossOff(){const c=await alertChar(0x1803);await writeByte(c,0);diag('Link Loss 2A06 ← 0x00 (alarm putus dimatikan)')}
+function matchOf(a){
+  if(!a||!a.tag)return 'notag';
+  if(!connected())return 'off';
+  if(BLE.dev.id===a.tag.id)return 'ok';
+  if(BLE.dev.name&&BLE.dev.name===a.tag.name)return 'name';
+  return 'bad';
+}
+
+/* ================= UI helpers ================= */
+const $=id=>document.getElementById(id);
+let tab='home',sheet=null,tt=0;
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
+const I={
+ home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+ box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+ swap:'<path d="M4 7h13l-3-3M20 17H7l3 3"/>',
+ bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+ tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'
+};
+const svg=(k,s=22,c='currentColor')=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[k]+'</svg>';
+const TABS=[['home','Beranda','home'],['assets','Aset','box'],['loans','Peminjaman','swap'],['notif','Notifikasi','bell'],['log','Riwayat','list']];
+function reminders(){
+  const out=[];
+  for(const l of openLoans()){const a=asset(l.assetId);const di=dueInfo(l);
+    if(l.status==='return_requested')out.push({lvl:'p-pur',l,a,txt:'Menunggu verifikasi pengembalian'});
+    else if(di.late)out.push({lvl:'p-bad',l,a,txt:di.txt});
+    else if(di.soon)out.push({lvl:'p-warn',l,a,txt:di.txt});}
+  return out;
+}
+function renderTabs(){
+  const n=reminders().length;
+  $('tabs').innerHTML=TABS.map(([id,lab,ic])=>'<button type="button" data-act="tab" data-v="'+id+'"'+(tab===id?' aria-current="page"':'')+'>'+svg(ic)+lab+(id==='notif'&&n?'<span class="badge">'+n+'</span>':'')+'</button>').join('');
+}
+function renderHead(){
+  const on=connected();$('bleDot').className='dot'+(on?' on':'');
+  $('bleTxt').textContent=on?(BLE.dev.name||'Tag')+' terhubung':'Tag belum terhubung';
+  $('simBar').innerHTML=S.sim?'<div class="banner" style="background:var(--purBg);color:#3A2C99"><b>Simulasi waktu aktif</b> (+'+fmtHours(S.sim)+'). Status tenggat dihitung dari waktu simulasi. <button class="btn sm ghost" data-act="sim" data-v="0" type="button" style="margin-left:6px">Kembali ke waktu nyata</button></div>':'';
+}
+const fmtHours=h=>h%24===0?(h/24)+' hari':h+' jam';
+function assetRow(a){
+  const l=loanOf(a.id);let p;
+  if(!l)p='<span class="pill p-ok">Tersedia</span>';
+  else if(l.status==='return_requested')p='<span class="pill p-pur">Diajukan kembali</span>';
+  else{const d=dueInfo(l);p='<span class="pill '+(d.late?'p-bad':'p-warn')+'">Dipinjam</span>'}
+  return '<button type="button" class="card row full" data-act="asset" data-v="'+esc(a.id)+'" style="border:0;text-align:left;cursor:pointer"><span class="ic">'+svg('box',20)+'</span><span class="grow"><span class="t" style="display:block">'+esc(a.name)+'</span><span class="m">'+esc(a.id)+' · '+(a.tag?'Tag '+esc(a.tag.name||'tanpa nama'):'Belum ada tag')+'</span></span>'+p+'</button>';
+}
+function loanCard(l){
+  const a=asset(l.assetId)||{name:'(aset dihapus)',id:l.assetId};const d=dueInfo(l);
+  const st=l.status==='return_requested'?'<span class="pill p-pur">Menunggu verifikasi</span>':'<span class="pill '+d.cls+'">'+d.txt+'</span>';
+  return '<div class="card stack"><div class="row"><span class="ic" style="background:var(--purBg);color:var(--pur);font-weight:800">'+esc((l.borrower||'?')[0].toUpperCase())+'</span><div class="grow"><div class="t">'+esc(l.borrower)+' · '+esc(a.name)+'</div><div class="m">Kembali '+fmt(l.due)+(l.purpose?' · '+esc(l.purpose):'')+'</div></div></div><div>'+st+'</div><div class="btns">'+
+   (l.status==='active'?'<button class="btn sm ghost" type="button" data-act="reqReturn" data-v="'+l.id+'">Ajukan pengembalian (peminjam)</button>':'')+
+   '<button class="btn sm pri" type="button" data-act="verify" data-v="'+l.id+'">Verifikasi pengembalian</button></div></div>';
+}
+/* ================= Views ================= */
+const V={};
+V.home=()=>{
+  const tot=S.assets.length,lo=openLoans(),late=lo.filter(l=>l.status==='active'&&dueInfo(l).late).length;
+  const ver=S.loans.filter(l=>l.status==='returned'&&l.method==='bluetooth').length,man=S.loans.filter(l=>l.status==='returned'&&l.method==='manual').length;
+  const rem=reminders();
+  return '<p class="sub" style="margin:0">Halo, Admin</p><h1>Barangmu aman?</h1><p class="sub">Pantau inventaris, peminjam, dan pengembalian.</p>'+
+  (!SUP?'<div class="banner" style="background:var(--ambBg);color:var(--amb)"><b>Bluetooth belum bisa dipakai di browser ini.</b> Fitur pinjam-kembali tetap jalan. Untuk menghubungkan tag, buka aplikasi ini lewat link HTTPS di Chrome Android atau laptop.</div>':'')+
+  '<div class="stats"><div class="stat"><b>'+tot+'</b><span>Total aset</span></div><div class="stat"><b>'+(tot-lo.length)+'</b><span>Tersedia</span></div><div class="stat"><b>'+lo.length+'</b><span>Dipinjam</span></div><div class="stat"><b style="color:var(--red)">'+late+'</b><span>Terlambat</span></div><div class="stat"><b style="color:var(--tealT)">'+ver+'</b><span>Verified (Bluetooth)</span></div><div class="stat"><b>'+man+'</b><span>Kembali manual</span></div></div>'+
+  '<div class="card row" style="margin-top:12px"><span class="ic" style="background:'+(connected()?'var(--tealBg)':'#EEF0FB')+'">'+svg('tag',20)+'</span><div class="grow"><div class="t">'+(connected()?esc(BLE.dev.name||'Tag')+' terhubung':'Belum ada tag terhubung')+'</div><div class="m">'+(connected()?(BLE.battery!=null?'Baterai '+BLE.battery+'% · ':'')+'ID '+tail(BLE.dev.id):'Hubungkan tag lewat Bluetooth')+'</div></div><button class="btn sm '+(connected()?'ghost':'pri')+'" type="button" data-act="openBle">'+(connected()?'Kelola':'Hubungkan')+'</button></div>'+
+  '<h2>Perlu perhatian <small>'+rem.length+'</small></h2>'+(rem.length?'<div class="stack">'+rem.slice(0,3).map(r=>'<button type="button" class="card row full" data-act="verify" data-v="'+r.l.id+'" style="border:0;text-align:left;cursor:pointer"><div class="grow"><div class="t">'+esc(r.a?r.a.name:r.l.assetId)+'</div><div class="m">'+esc(r.l.borrower)+'</div></div><span class="pill '+r.lvl+'">'+r.txt+'</span></button>').join('')+'</div>':'<div class="card empty">Tidak ada yang mendesak.</div>')+
+  '<h2>Aksi cepat</h2><div class="btns"><button class="btn pri" type="button" data-act="handover">Pinjamkan barang</button><button class="btn" type="button" data-act="newAsset">Tambah aset</button></div>'+
+  (tot===0?'<div class="card" style="margin-top:12px"><div class="t">Mulai dari mana?</div><p class="m" style="margin:4px 0 10px">Tambahkan aset pertama, atau isi data contoh untuk latihan demo.</p><button class="btn sm ghost" type="button" data-act="demo">Isi data contoh</button></div>':'');
+};
+V.assets=()=>'<h1>Aset</h1><p class="sub">Daftarkan barang dan pasangkan tag Bluetooth-nya.</p><button class="btn pri full" type="button" data-act="newAsset">+ Tambah aset</button><div class="stack" style="margin-top:12px">'+(S.assets.length?S.assets.map(assetRow).join(''):'<div class="card empty">Belum ada aset.</div>')+'</div>';
+V.loans=()=>{const lo=openLoans(),done=S.loans.filter(l=>l.status==='returned').slice(-5).reverse();
+  return '<h1>Peminjaman</h1><p class="sub">Smart handover: siapa membawa, sampai kapan.</p><button class="btn pri full" type="button" data-act="handover">+ Pinjamkan barang</button><h2>Aktif <small>'+lo.length+'</small></h2><div class="stack">'+(lo.length?lo.map(loanCard).join(''):'<div class="card empty">Tidak ada peminjaman aktif.</div>')+'</div>'+
+  (done.length?'<h2>Selesai terakhir</h2><div class="stack">'+done.map(l=>{const a=asset(l.assetId);return '<div class="card row"><div class="grow"><div class="t">'+esc(a?a.name:l.assetId)+' · '+esc(l.borrower)+'</div><div class="m">Kembali '+fmt(l.returnedAt)+'</div></div><span class="pill '+(l.method==='bluetooth'?'p-ok">Verified Bluetooth':'p-mute">Manual')+'</span></div>'}).join('')+'</div>':'');};
+V.notif=()=>{const r=reminders();
+  return '<h1>Notifikasi</h1><p class="sub">Pengingat dihitung dari tenggat dan jam perangkat. Notifikasi hanya tampil saat aplikasi dibuka.</p><div class="stack">'+(r.length?r.map(x=>'<div class="card row"><div class="grow"><div class="t">'+esc(x.a?x.a.name:x.l.assetId)+' · '+esc(x.l.borrower)+'</div><div class="m">Tenggat '+fmt(x.l.due)+'</div><span class="pill '+x.lvl+'" style="margin-top:6px">'+x.txt+'</span></div><button class="btn sm" type="button" data-act="verify" data-v="'+x.l.id+'">Buka</button></div>').join(''):'<div class="card empty">Belum ada pengingat.</div>')+'</div>'+
+  '<h2>Simulasi waktu (untuk demo)</h2><div class="card"><p class="m" style="margin:0 0 10px">Majukan jam aplikasi untuk memperlihatkan pengingat dan keterlambatan. Ditandai jelas sebagai simulasi, dan tidak memengaruhi koneksi Bluetooth.</p><div class="btns">'+[[0,'Waktu nyata'],[6,'+6 jam'],[24,'+1 hari'],[72,'+3 hari'],[168,'+7 hari']].map(([h,t])=>'<button class="btn sm '+(S.sim===h?'pri':'ghost')+'" type="button" data-act="sim" data-v="'+h+'">'+t+'</button>').join('')+'</div></div>';};
+V.log=()=>'<h1>Riwayat</h1><p class="sub">Audit trail semua kejadian, tersimpan di perangkat ini.</p><div class="btns"><button class="btn sm" type="button" data-act="csv">Unduh CSV</button><button class="btn sm ghost" type="button" data-act="copyCsv">Salin CSV</button></div><div class="card" style="margin-top:12px">'+(S.log.length?'<ul class="log">'+S.log.map(e=>'<li><div class="m">'+fmtFull(e.t)+(e.sim?' · waktu simulasi':'')+' · '+esc(e.type)+'</div>'+esc(e.text)+'</li>').join('')+'</ul>':'<div class="empty">Belum ada kejadian.</div>')+'</div>'+
+  '<h2>Data</h2><div class="btns"><button class="btn sm ghost" type="button" data-act="demo">Isi data contoh</button><button class="btn sm danger" type="button" data-act="wipe" id="wipeBtn">Hapus semua data</button></div><p class="m" style="margin-top:12px">Peran admin dan peminjam di prototipe ini adalah simulasi peran pada satu perangkat, belum login sungguhan. Data tidak disinkronkan ke cloud.</p>';
+
+/* ================= Sheets ================= */
+const SH={};
+SH.asset=id=>{const a=asset(id);if(!a)return closeSheet();const l=loanOf(a.id);const m=matchOf(a);
+  return head(a.name)+'<div class="card stack"><div class="m">'+esc(a.id)+' · '+esc(a.category)+'</div><div>Kondisi: <b>'+esc(a.condition||'-')+'</b></div>'+(a.kit?'<div>Kelengkapan: '+esc(a.kit)+'</div>':'')+'<div>Status: '+(l?'<b>Dipinjam '+esc(l.borrower)+'</b> (kembali '+fmt(l.due)+')':'<b>Tersedia</b>')+'</div></div>'+
+  '<h2>Tag Bluetooth</h2><div class="card stack">'+(a.tag?'<div class="row"><span class="ic" style="background:var(--tealBg)">'+svg('tag',20)+'</span><div class="grow"><div class="t">'+esc(a.tag.name||'(tanpa nama)')+'</div><div class="m mono">ID '+esc(a.tag.id)+'</div></div>'+pillMatch(m)+'</div>':'<div class="m">Belum ada tag. Nyalakan tag, lalu tekan tombol di bawah dan pilih perangkatnya.</div>')+
+  '<div class="btns">'+(a.tag?(m==='ok'?'<button class="btn sm teal" type="button" data-act="ring" data-v="2">Bunyikan tag</button><button class="btn sm ghost" type="button" data-act="ring" data-v="0">Stop</button>':'<button class="btn sm pri" type="button" data-act="connectFor" data-v="'+esc(a.id)+'">Hubungkan tag ini</button>')+'<button class="btn sm ghost" type="button" data-act="unpair" data-v="'+esc(a.id)+'">Lepas tag</button>':'<button class="btn sm pri" type="button" data-act="pair" data-v="'+esc(a.id)+'">Pasangkan tag (Bluetooth)</button>')+'</div>'+(m==='name'?'<div class="banner" style="background:var(--ambBg);color:var(--amb)">Nama tag sama tetapi ID berbeda: bisa tag lain bermerek sama, atau izin Bluetooth direset. Bunyikan dulu; perbarui hanya jika tag pada barang ini yang berbunyi.<div class="btns" style="margin-top:8px"><button class="btn sm teal" type="button" data-act="ring" data-v="2">Bunyikan</button><button class="btn sm ghost" type="button" data-act="ring" data-v="0">Stop</button><button class="btn sm" type="button" data-act="repair" data-v="'+esc(a.id)+'">Perbarui ID tag</button></div></div>':'')+'</div>'+
+  '<div class="btns" style="margin-top:14px">'+(l?'<button class="btn pri" type="button" data-act="verify" data-v="'+l.id+'">Verifikasi pengembalian</button>':'<button class="btn pri" type="button" data-act="handover" data-v="'+esc(a.id)+'">Pinjamkan</button>')+'<button class="btn ghost" type="button" data-act="editAsset" data-v="'+esc(a.id)+'">Edit</button>'+(l?'':'<button class="btn danger" type="button" data-act="delAsset" data-v="'+esc(a.id)+'">Hapus</button>')+'</div>';};
+function pillMatch(m){return {ok:'<span class="pill p-ok">Terhubung</span>',off:'<span class="pill p-mute">Tidak terhubung</span>',bad:'<span class="pill p-mute">Tidak terhubung</span>',name:'<span class="pill p-warn">ID berubah</span>',notag:''}[m]}
+SH.assetForm=id=>{const a=id?asset(id):null;
+  return head(a?'Edit aset':'Tambah aset')+'<form data-form="asset" data-v="'+esc(id||'')+'"><label for="fName">Nama barang</label><input id="fName" name="name" required maxlength="60" value="'+esc(a?a.name:'')+'" placeholder="mis. Kamera Organisasi"><label for="fCat">Kategori</label><select id="fCat" name="category">'+['Kamera','Audio','Toolkit','Alat lab','Elektronik','Lainnya'].map(c=>'<option'+(a&&a.category===c?' selected':'')+'>'+c+'</option>').join('')+'</select><label for="fCond">Kondisi saat ini</label><input id="fCond" name="condition" maxlength="80" value="'+esc(a?a.condition:'Baik')+'"><label for="fKit">Kelengkapan (dicek saat pengembalian)</label><textarea id="fKit" name="kit" maxlength="200" placeholder="mis. Lensa, 2 baterai, charger, tas">'+esc(a?a.kit:'')+'</textarea><button class="btn pri full" style="margin-top:16px" type="submit">'+(a?'Simpan':'Tambah aset')+'</button></form>';};
+SH.handover=aid=>{const av=S.assets.filter(a=>!loanOf(a.id));
+  if(!av.length)return head('Pinjamkan barang')+'<div class="card empty">Tidak ada aset yang tersedia. Tambahkan aset dulu.</div><button class="btn pri full" type="button" data-act="newAsset">Tambah aset</button>';
+  const def=new Date(now()+3*86400e3);def.setHours(17,0,0,0);
+  return head('Smart handover')+'<form data-form="handover"><label for="hA">Barang</label><select id="hA" name="assetId">'+av.map(a=>'<option value="'+esc(a.id)+'"'+(a.id===aid?' selected':'')+'>'+esc(a.name)+' ('+esc(a.id)+')'+(a.tag?'':' – belum ada tag')+'</option>').join('')+'</select><label for="hB">Nama peminjam</label><input id="hB" name="borrower" required maxlength="50" placeholder="mis. Bintang"><label for="hP">Keperluan</label><input id="hP" name="purpose" maxlength="80" placeholder="mis. Dokumentasi acara"><label for="hD">Tenggat pengembalian</label><input id="hD" name="due" type="datetime-local" required value="'+toLocalInput(def.getTime())+'"><button class="btn pri full" style="margin-top:16px" type="submit">Serahkan &amp; catat</button><p class="m">Peminjaman tercatat dengan waktu sekarang'+(S.sim?' (waktu simulasi)':'')+'. Satu aset hanya bisa punya satu peminjaman aktif.</p></form>';};
+let VS={id:null,checks:[],opened:0};
+SH.verify=id=>{const l=loan(id);if(!l||l.status==='returned')return closeSheet();const a=asset(l.assetId)||{name:l.assetId,id:l.assetId};
+  if(VS.id!==id)VS={id,checks:[false,false,false,false],opened:Date.now()};
+  const m=matchOf(a),allC=VS.checks.every(Boolean),okBT=m==='ok'&&allC;
+  const tagBox={notag:'<div class="banner" style="background:var(--ambBg);color:var(--amb)">Aset ini belum punya tag terdaftar, jadi verifikasi Bluetooth tidak bisa dipakai. Gunakan pengembalian manual di bawah.</div>',
+   off:'<div class="m">Nyalakan tag yang terpasang pada barang, lalu hubungkan.</div><button class="btn pri full" type="button" data-act="connectFor" data-v="'+esc(a.id)+'">Hubungkan tag '+esc(a.tag&&a.tag.name||'')+'</button>',
+   ok:'<div class="banner" style="background:var(--tealBg);color:var(--tealT)"><b>Tag cocok dan terhubung.</b> '+esc(BLE.dev&&BLE.dev.name||'')+' · ID '+tail(BLE.dev&&BLE.dev.id)+'</div><div class="btns"><button class="btn sm teal" type="button" data-act="ring" data-v="2">Bunyikan untuk memastikan</button><button class="btn sm ghost" type="button" data-act="ring" data-v="0">Stop</button></div>'+(BLE.btn?'<div class="m" style="margin-top:8px">'+(BLE.lastPress>VS.opened?'<span class="pill p-ok">Tombol tag ditekan '+new Date(BLE.lastPress).toLocaleTimeString('id-ID')+'</span>':'Bukti tambahan (opsional): tekan tombol pada tag.')+'</div>':''),
+   bad:'<div class="banner" style="background:var(--redBg);color:var(--red)"><b>Tag yang terhubung bukan milik aset ini.</b> Terhubung: '+esc(BLE.dev&&BLE.dev.name||'?')+' ('+tail(BLE.dev&&BLE.dev.id)+'). Terdaftar: '+esc(a.tag&&a.tag.name||'?')+' ('+tail(a.tag&&a.tag.id)+').</div><button class="btn pri full" type="button" data-act="connectFor" data-v="'+esc(a.id)+'">Hubungkan tag lain</button>',
+   name:'<div class="banner" style="background:var(--ambBg);color:var(--amb)">Nama tag sama, tetapi ID-nya berbeda dengan yang terdaftar. Bisa jadi ini tag lain dengan merek yang sama, atau izin Bluetooth browser direset. Tekan Bunyikan: perbarui ID hanya jika tag pada barang ini yang berbunyi.</div><div class="btns"><button class="btn sm teal" type="button" data-act="ring" data-v="2">Bunyikan tag terhubung</button><button class="btn sm ghost" type="button" data-act="ring" data-v="0">Stop</button><button class="btn sm" type="button" data-act="repair" data-v="'+esc(a.id)+'">Perbarui ID tag</button></div><button class="btn sm ghost full" style="margin-top:8px" type="button" data-act="connectFor" data-v="'+esc(a.id)+'">Hubungkan tag lain</button>'}[m];
+  const items=['Barang sudah diterima kembali secara fisik','Kelengkapan sesuai'+(a.kit?': '+esc(a.kit):' catatan'),'Kondisi baik, tidak ada kerusakan baru','Tag masih terpasang pada barang'];
+  return head('Verifikasi pengembalian')+'<div class="card"><div class="t">'+esc(a.name)+' · '+esc(l.borrower)+'</div><div class="m">Dipinjam '+fmt(l.start)+' · tenggat '+fmt(l.due)+'</div><div style="margin-top:6px">'+(l.status==='return_requested'?'<span class="pill p-pur">Peminjam sudah mengajukan pengembalian</span>':'<span class="pill p-mute">Belum diajukan peminjam</span>')+'</div></div>'+
+  '<h2><span class="step"><span class="num">1</span>Deteksi tag</span></h2><div class="card stack">'+tagBox+'</div>'+
+  '<h2><span class="step"><span class="num">2</span>Pemeriksaan fisik</span><small>'+VS.checks.filter(Boolean).length+'/4</small></h2><div class="card" style="padding-top:4px;padding-bottom:4px">'+items.map((t,i)=>'<label class="check"><input type="checkbox" data-act="chk" data-v="'+i+'"'+(VS.checks[i]?' checked':'')+'><span>'+t+'</span></label>').join('')+'</div>'+
+  '<button class="btn pri full" style="margin-top:16px" type="button" data-act="doVerify"'+(okBT?'':' disabled')+'>Bluetooth Verified Return</button><p class="m">'+(okBT?'Koneksi tag akan dicek ulang sesaat sebelum disimpan.':'Aktif setelah tag yang cocok terhubung dan keempat pemeriksaan dicentang.')+'</p>'+
+  '<details class="card" style="margin-top:12px;padding-top:4px"><summary>Tidak bisa pakai Bluetooth? Pengembalian manual</summary><p class="m">Dicatat terpisah sebagai <b>Manual Return</b>, bukan verifikasi Bluetooth. Tetap wajib mencentang pemeriksaan fisik.</p><label for="mReason">Alasan</label><input id="mReason" maxlength="120" placeholder="mis. Baterai tag habis"><button class="btn full" style="margin-top:10px" type="button" data-act="doManual"'+(allC?'':' disabled')+'>Simpan sebagai Manual Return</button></details>';};
+SH.ble=()=>{const on=connected();
+  return head('Tag Bluetooth')+(!SUP?'<div class="banner" style="background:var(--ambBg);color:var(--amb)"><b>Web Bluetooth tidak tersedia di browser ini.</b> Gunakan Chrome di Android atau laptop (Windows/Mac/ChromeOS), dan buka aplikasi lewat HTTPS, misalnya GitHub Pages. Safari dan Chrome di iPhone belum mendukung.</div>':'')+
+  '<div class="card stack"><div class="row"><span class="dot'+(on?' on':'')+'"></span><div class="grow"><div class="t">'+(on?esc(BLE.dev.name||'(tanpa nama)')+' terhubung':BLE.dev?esc(BLE.dev.name||'Tag')+' terputus':'Belum terhubung')+'</div>'+(BLE.dev?'<div class="m mono">ID '+esc(BLE.dev.id)+'</div>':'')+'</div>'+(on&&BLE.battery!=null?'<span class="pill p-ok">Baterai '+BLE.battery+'%</span>':'')+'</div><div class="btns">'+(on?'<button class="btn sm ghost" type="button" data-act="bleOff">Putuskan</button>':'<button class="btn sm pri" type="button" data-act="bleOn"'+(SUP?'':' disabled')+'>Pilih &amp; hubungkan tag</button>'+(BLE.dev?'<button class="btn sm ghost" type="button" data-act="bleRe">Sambung ulang</button>':''))+'</div></div>'+
+  (on?'<h2>Uji fungsi</h2><div class="card stack"><div class="btns"><button class="btn sm teal" type="button" data-act="ring" data-v="1">Bunyi pelan</button><button class="btn sm teal" type="button" data-act="ring" data-v="2">Bunyi keras</button><button class="btn sm ghost" type="button" data-act="ring" data-v="0">Stop</button></div><div class="btns"><button class="btn sm ghost" type="button" data-act="batt">Baca baterai</button><button class="btn sm ghost" type="button" data-act="linkoff">Matikan alarm saat koneksi putus</button></div><div class="m">Tombol tag: '+(BLE.btn?(BLE.lastPress?'terakhir ditekan '+new Date(BLE.lastPress).toLocaleTimeString('id-ID'):'aktif, coba tekan tombol pada tag'):'tidak tersedia di tag ini')+'</div></div>':'')+
+  '<h2>Diagnostik</h2><div class="card"><div class="m" style="margin-bottom:6px">Layanan yang ditemukan (hanya yang diizinkan aplikasi: 1802, 1803, 180F, FFE0)</div>'+(BLE.services.length?BLE.services.map(s=>'<div class="mono" style="margin-bottom:6px"><b>'+esc(s.uuid)+'</b>'+s.chars.map(c=>'<br>· '+esc(c.uuid)+' ['+esc(c.props.join(', '))+']').join('')+'</div>').join(''):'<div class="m">Belum ada.</div>')+'<div class="m" style="margin:10px 0 6px">Log koneksi</div><div class="mono">'+(BLE.diag.length?BLE.diag.map(esc).join('<br>'):'Belum ada.')+'</div></div>'+
+  '<p class="m">Semua status di sini berasal dari koneksi Bluetooth yang sebenarnya, tidak ada data tiruan. Jika tag langsung berbunyi saat koneksi putus, tekan "Matikan alarm saat koneksi putus".</p>';};
+function head(t){return '<div class="grab"></div><div class="shead"><h3>'+t+'</h3><button class="x" type="button" data-act="close" aria-label="Tutup">×</button></div>'}
+function openSheet(name,arg){sheet={name,arg};$('scrim').hidden=false;$('sheet').innerHTML='';$('sheet').scrollTop=0;renderSheet();setTimeout(()=>{const f=$('sheet').querySelector('input,select,button');if(f)f.focus()},50)}
+function closeSheet(){sheet=null;$('scrim').hidden=true;VS={id:null,checks:[],opened:0};return ''}
+function renderSheet(){if(!sheet)return;const r=$('mReason'),rv=r?r.value:null,dt=$('sheet').querySelector('details'),op=dt?dt.open:false,st=$('sheet').scrollTop;const h=SH[sheet.name](sheet.arg);if(!sheet){$('scrim').hidden=true;return}$('sheet').innerHTML=h;const r2=$('mReason');if(r2&&rv!==null)r2.value=rv;const d2=$('sheet').querySelector('details');if(d2&&op)d2.open=true;$('sheet').scrollTop=st}
+function renderAll(){renderHead();renderTabs();const y=scrollY;$('view').innerHTML=V[tab]();scrollTo(0,y);renderSheet();save()}
+
+/* ================= Actions ================= */
+async function guard(fn){try{await fn()}catch(e){toast(bleErr(e));renderAll()}}
+function assignTag(a,dev){
+  const other=S.assets.find(x=>x!==a&&x.tag&&x.tag.id===dev.id);
+  if(other){toast('Tag ini sudah terdaftar pada '+other.name+'. Lepas dulu dari aset itu.');return false}
+  a.tag={id:dev.id,name:dev.name||''};addLog('aset','Tag '+(dev.name||'(tanpa nama)')+' ('+tail(dev.id)+') dipasangkan ke '+a.name+' ['+a.id+']');toast('Tag terpasang ke '+a.name);return true;
+}
+const ACT={
+ tab:el=>{tab=el.dataset.v;scrollTo(0,0);renderAll()},
+ openBle:()=>openSheet('ble'),
+ close:()=>{closeSheet();renderAll()},
+ newAsset:()=>openSheet('assetForm',null),
+ editAsset:el=>openSheet('assetForm',el.dataset.v),
+ asset:el=>openSheet('asset',el.dataset.v),
+ handover:el=>openSheet('handover',el.dataset.v||null),
+ verify:el=>openSheet('verify',el.dataset.v),
+ delAsset:el=>{if(el.dataset.sure){const a=asset(el.dataset.v);S.assets=S.assets.filter(x=>x!==a);addLog('aset','Aset '+a.name+' ['+a.id+'] dihapus');closeSheet();renderAll()}else{el.dataset.sure=1;el.textContent='Yakin hapus? Tekan lagi'}},
+ pair:el=>guard(async()=>{const a=asset(el.dataset.v);const dev=await bleChoose();assignTag(a,dev);renderAll()}),
+ repair:el=>{const a=asset(el.dataset.v);if(!connected())return;const old=a.tag.id;a.tag={id:BLE.dev.id,name:BLE.dev.name||''};addLog('aset','ID tag '+a.name+' diperbarui dari '+tail(old)+' ke '+tail(BLE.dev.id)+' oleh admin');renderAll()},
+ unpair:el=>{const a=asset(el.dataset.v);addLog('aset','Tag dilepas dari '+a.name+' ['+a.id+']');a.tag=null;renderAll()},
+ connectFor:el=>guard(async()=>{const a=asset(el.dataset.v);await bleChoose();const m=matchOf(a);toast(m==='ok'?'Tag cocok dengan '+a.name:m==='name'?'Nama sama, ID berbeda: cek lagi':'Tag ini bukan milik '+a.name)}),
+ bleOn:()=>guard(bleChoose),
+ bleRe:()=>guard(bleReconnect),
+ bleOff:()=>bleDisconnect(),
+ ring:el=>guard(async()=>{const v=+el.dataset.v;await bleRing(v);toast(v?'Perintah bunyi dikirim ke tag':'Bunyi dihentikan');renderAll()}),
+ batt:()=>guard(async()=>{await bleBattery(false);toast('Baterai '+BLE.battery+'%');renderAll()}),
+ linkoff:()=>guard(async()=>{await bleLinkLossOff();toast('Alarm saat koneksi putus dimatikan');renderAll()}),
+ reqReturn:el=>{const l=loan(el.dataset.v);l.status='return_requested';l.requestedAt=now();const a=asset(l.assetId);addLog('kembali',l.borrower+' mengajukan pengembalian '+(a?a.name:l.assetId));toast('Pengajuan pengembalian tercatat');renderAll()},
+ chk:el=>{VS.checks[+el.dataset.v]=el.checked;renderSheet()},
+ doVerify:()=>{const l=loan(VS.id),a=asset(l.assetId);
+   if(!(connected()&&a.tag&&BLE.dev.id===a.tag.id)){toast('Tag tidak lagi terhubung atau tidak cocok. Hubungkan ulang.');return renderAll()}
+   if(!VS.checks.every(Boolean))return;
+   finish(l,a,'bluetooth','Bluetooth Verified Return: tag '+(BLE.dev.name||'')+' ('+tail(BLE.dev.id)+') terdeteksi'+(BLE.lastPress>VS.opened?', tombol tag ditekan':'')+', pemeriksaan fisik 4/4')},
+ doManual:()=>{const l=loan(VS.id),a=asset(l.assetId);if(!VS.checks.every(Boolean))return;const r=($('mReason')||{}).value||'tanpa alasan';finish(l,a,'manual','Manual Return (tanpa verifikasi Bluetooth), alasan: '+r+', pemeriksaan fisik 4/4')},
+ sim:el=>{S.sim=+el.dataset.v;addLog('simulasi',S.sim?'Simulasi waktu diaktifkan: +'+fmtHours(S.sim):'Kembali ke waktu nyata');renderAll()},
+ csv:()=>{const blob=new Blob(['﻿'+csv()],{type:'text/csv'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='titrak-riwayat.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Jika unduhan tidak muncul, gunakan Salin CSV')},
+ copyCsv:()=>{navigator.clipboard.writeText(csv()).then(()=>toast('CSV disalin'),()=>toast('Tidak bisa menyalin di halaman ini'))},
+ demo:()=>{
+   const add=(name,category,kit)=>{const id='TIT-'+String(S.seq++).padStart(3,'0');S.assets.push({id,name,category,condition:'Baik',kit,tag:null});return id};
+   const a1=add('Kamera Organisasi','Kamera','Lensa 18–55 mm, 2 baterai, charger, tas');add('Speaker JBL','Audio','Kabel AUX, charger');const a3=add('Toolkit Acara','Toolkit','Kabel roll, obeng set, lakban, gunting');
+   S.loans.push({id:'L'+(S.lseq++),assetId:a3,borrower:'Dimas',purpose:'Persiapan acara',start:now()-2*86400e3,due:now()+20*3600e3,status:'active'});
+   addLog('demo','Data contoh dimuat: 3 aset, 1 peminjaman (belum ada tag yang dipasangkan)');tab='home';renderAll();toast('Data contoh dimuat. Pasangkan tag ke salah satu aset.')},
+ wipe:el=>{if(el.dataset.sure){S=blank();save();closeSheet();tab='home';renderAll();toast('Semua data dihapus')}else{el.dataset.sure=1;el.textContent='Yakin? Tekan lagi untuk menghapus'}}
+};
+function finish(l,a,method,text){l.status='returned';l.returnedAt=now();l.method=method;l.evidence=text;addLog('verifikasi',(a?a.name:l.assetId)+' dari '+l.borrower+': '+text);
+  if(method==='bluetooth'&&connected()){bleRing(0).catch(()=>{})}
+  closeSheet();tab='loans';renderAll();toast(method==='bluetooth'?'Pengembalian terverifikasi lewat Bluetooth':'Manual Return tersimpan')}
+function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"';return ['waktu,simulasi,jenis,keterangan'].concat(S.log.slice().reverse().map(e=>[q(fmtFull(e.t)),e.sim?'ya':'tidak',q(e.type),q(e.text)].join(','))).join('\n')}
+
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.type==='checkbox')return;const f=ACT[el.dataset.act];if(f){e.preventDefault();f(el)}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.act==='chk')ACT.chk(el)});
+$('scrim').addEventListener('click',e=>{if(e.target.id==='scrim'){closeSheet();renderAll()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet){closeSheet();renderAll()}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+  if(f.dataset.form==='asset'){const name=d.name.trim();if(!name)return toast('Nama barang wajib diisi');
+    if(f.dataset.v){const a=asset(f.dataset.v);Object.assign(a,{name,category:d.category,condition:d.condition.trim(),kit:d.kit.trim()});addLog('aset','Aset '+a.id+' diperbarui');closeSheet();openSheet('asset',a.id)}
+    else{const id='TIT-'+String(S.seq++).padStart(3,'0');S.assets.push({id,name,category:d.category,condition:d.condition.trim(),kit:d.kit.trim(),tag:null});addLog('aset','Aset '+name+' ['+id+'] terdaftar');tab='assets';closeSheet();openSheet('asset',id)}
+    renderAll()}
+  if(f.dataset.form==='handover'){const a=asset(d.assetId);const due=new Date(d.due).getTime();const b=d.borrower.trim();
+    if(!a||!b)return toast('Lengkapi barang dan nama peminjam');
+    if(loanOf(a.id))return toast('Aset ini masih dalam peminjaman aktif');
+    if(!(due>now()))return toast('Tenggat harus setelah waktu sekarang');
+    S.loans.push({id:'L'+(S.lseq++),assetId:a.id,borrower:b,purpose:d.purpose.trim(),start:now(),due,status:'active'});
+    addLog('handover','Handover '+a.name+' ['+a.id+'] ke '+b+' · tenggat '+fmt(due));closeSheet();tab='loans';renderAll();toast('Peminjaman tercatat')}
+});
+setInterval(()=>{if(!sheet||sheet.name!=='assetForm'&&sheet.name!=='handover'){renderHead();renderTabs();if(tab==='home'||tab==='notif'||tab==='loans')$('view').innerHTML=V[tab]()}},60000);
+renderAll();
+}
+</script>
+</body>
+</html>
